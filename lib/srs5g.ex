@@ -275,6 +275,109 @@ defmodule Srs5g do
   }
   """
 
+  @log_gagal_entry_yudisium_query """
+  query GetLogGagalEntryYudisium($payload: ArgEnrtyYudisum) {
+    getLogGagalEntryYudisium(payload: $payload) {
+      id
+      batch_id
+      masa
+      tahap
+      jumlah_data
+      jumlah_berhasil
+      jumlah_gagal
+      details {
+        nim
+        nama_mahasiswa
+        status
+        message
+      }
+      created_at
+      updated_at
+    }
+  }
+  """
+
+  @data_entry_yudisium_query """
+  query getDataEntryYudisium($masa: String!, $kodeProdi: String!, $tahap: Int) {
+    getDataEntryYudisium(
+      payload: { masa: $masa, kodeProdi: $kodeProdi, tahap: $tahap }
+    ) {
+      nim
+      nama_mahasiswa
+      status_validasi
+      masa
+      keterangan
+      tahap_yudisium
+    }
+  }
+  """
+
+  @check_data_penjaringan_1on1_query """
+  query {
+    CheckDataPenjaringan1on1(nim: __NIM__, masa: __MASA__) {
+      nim
+      nama_mahasiswa
+      tempat_lahir_mahasiswa
+      tanggal_lahir_mahasiswa
+      nama_upbjj
+      kode_upbjj
+      keterangan
+      id_program_studi
+      kode_program_studi
+      nama_program_studi
+      kode_pendidikan_akhir
+      nama_pendidikan_akhir
+      kode_jurusan_asal
+      nama_jurusan_asal
+      masa_registrasi_awal
+      sks_dp
+      ipk_dp
+    }
+  }
+  """
+
+  @data_drop_mata_kuliah_query """
+  query {
+    getDataDropMataKuliah(nim: __NIM__) {
+      dataMataKuliah {
+        id
+        idMhs
+        idMasa
+        idMatakuliah
+        masa
+        namaMatakuliah
+        kodeMatakuliah
+        grade
+      }
+      dataMataKuliahDrop {
+        id
+        idMhs
+        idMasa
+        idMatakuliah
+        masa
+        namaMatakuliah
+        kodeMatakuliah
+        grade
+      }
+    }
+  }
+  """
+
+  @info_entry_yudisium_query """
+  query GetInfoEntryYudisium($payload: InfoEntryYudisiumArgs!) {
+    getInfoEntryYudisium(payload: $payload) {
+      nim
+      namaMahasiswa
+      kodeProgramStudi
+      namaProgramStudi
+      sksYudisium
+      ipkDp
+      petugas
+      tanggalProses
+    }
+  }
+  """
+
   @doc """
   Logs in with `loginUser` and returns a client carrying the bearer token.
 
@@ -351,6 +454,48 @@ defmodule Srs5g do
       client,
       @search_data_validasi_query,
       Map.merge(@search_data_validasi_defaults, params)
+    )
+  end
+
+  @spec log_gagal_entry_yudisium(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def log_gagal_entry_yudisium(client, payload) do
+    Client.graphql(
+      client,
+      @log_gagal_entry_yudisium_query,
+      %{"payload" => payload},
+      endpoint: :kelulusan
+    )
+  end
+
+  @spec data_entry_yudisium(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def data_entry_yudisium(client, params) do
+    Client.graphql(client, @data_entry_yudisium_query, params, endpoint: :kelulusan)
+  end
+
+  @spec check_data_penjaringan_1on1(Client.t(), String.t(), String.t()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def check_data_penjaringan_1on1(client, nim, masa) do
+    query =
+      @check_data_penjaringan_1on1_query
+      |> String.replace("__NIM__", Jason.encode!(nim))
+      |> String.replace("__MASA__", Jason.encode!(masa))
+
+    Client.graphql(client, query, %{}, endpoint: :kelulusan)
+  end
+
+  @spec data_drop_mata_kuliah(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def data_drop_mata_kuliah(client, nim) do
+    query = String.replace(@data_drop_mata_kuliah_query, "__NIM__", Jason.encode!(nim))
+    Client.graphql(client, query, %{}, endpoint: :kelulusan)
+  end
+
+  @spec info_entry_yudisium(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def info_entry_yudisium(client, payload) do
+    Client.graphql(
+      client,
+      @info_entry_yudisium_query,
+      %{"payload" => payload},
+      endpoint: :kelulusan
     )
   end
 end
