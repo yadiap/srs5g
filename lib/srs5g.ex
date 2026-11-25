@@ -378,6 +378,14 @@ defmodule Srs5g do
   }
   """
 
+  @update_ipk_1_1_query """
+  mutation updateIpk1_1($nim: String!) {
+    updateIPK1_1(nim: $nim) {
+      message
+    }
+  }
+  """
+
   @doc """
   Logs in with `loginUser` and returns a client carrying the bearer token.
 
@@ -497,5 +505,15 @@ defmodule Srs5g do
       %{"payload" => payload},
       endpoint: :kelulusan
     )
+  end
+
+  @doc """
+  Recomputes the student's IPK on the server.
+
+  This mutation writes data. It is never called by this library on its own.
+  """
+  @spec update_ipk_1_1(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def update_ipk_1_1(client, nim) do
+    Client.graphql(client, @update_ipk_1_1_query, %{"nim" => nim}, endpoint: :kelulusan)
   end
 end
