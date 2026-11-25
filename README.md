@@ -91,8 +91,8 @@ if you need the old behaviour.
 ## Mutation
 
 `update_ipk_1_1/2` writes data on the server. The library never calls it on its
-own. Requests run with automatic retries disabled, so a mutation cannot be
-replayed by the transport.
+own. GraphQL POSTs run with automatic retries disabled, so a mutation cannot be
+replayed by the transport. GET downloads keep Req's safe retry.
 
 ## Tests
 

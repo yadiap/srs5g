@@ -36,7 +36,8 @@ defmodule Srs5g.Sia do
 
   defp download(client, url, opts) do
     case Client.get(client, url, opts) do
-      {:ok, %Req.Response{body: body}} -> {:ok, body}
+      {:ok, %Req.Response{body: body}} when is_binary(body) -> {:ok, body}
+      {:ok, %Req.Response{}} -> {:error, Error.new("unexpected download response")}
       {:error, error} -> {:error, error}
     end
   end

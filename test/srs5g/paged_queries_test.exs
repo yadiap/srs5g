@@ -61,4 +61,18 @@ defmodule Srs5g.PagedQueriesTest do
     assert variables["laporan"] == false
     assert variables["limit"] == 50
   end
+
+  test "paged queries accept atom-keyed params without duplicate keys", %{
+    bypass: bypass,
+    client: client
+  } do
+    respond(bypass, %{"data" => %{"searchDataValidasi" => %{}}})
+
+    assert {:ok, _} = Srs5g.search_data_validasi(client, %{limit: 5})
+    assert_received {:request, %{"variables" => variables}, _headers}
+    assert variables["limit"] == 5
+    assert map_size(variables) == 6
+    assert_received {:raw_request, raw}
+    refute raw =~ ~s("limit":10)
+  end
 end

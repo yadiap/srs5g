@@ -563,7 +563,7 @@ defmodule Srs5g do
     do: Client.graphql(client, @waktu_validasi_sanggah_rpl_query)
 
   @spec laporan_ajuan_sanggah(Client.t(), boolean()) :: {:ok, map()} | {:error, Error.t()}
-  def laporan_ajuan_sanggah(client, is_proccess) do
+  def laporan_ajuan_sanggah(client, is_proccess) when is_boolean(is_proccess) do
     query = String.replace(@laporan_ajuan_sanggah_query, "IS_PROCCESS", to_string(is_proccess))
     Client.graphql(client, query)
   end
@@ -584,7 +584,7 @@ defmodule Srs5g do
     Client.graphql(
       client,
       @data_pribadi_valid_query,
-      Map.merge(@data_pribadi_valid_defaults, params)
+      Map.merge(@data_pribadi_valid_defaults, stringify_keys(params))
     )
   end
 
@@ -602,7 +602,7 @@ defmodule Srs5g do
     Client.graphql(
       client,
       @search_data_validasi_query,
-      Map.merge(@search_data_validasi_defaults, params)
+      Map.merge(@search_data_validasi_defaults, stringify_keys(params))
     )
   end
 
@@ -668,4 +668,6 @@ defmodule Srs5g do
     query = String.replace(@all_bill_mhs_query, "__NIM__", Jason.encode!(nim))
     Client.graphql(client, query, %{})
   end
+
+  defp stringify_keys(map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)
 end

@@ -37,4 +37,19 @@ defmodule Srs5g.SiaTest do
   test "rejects ids that are not simple path segments", %{client: client} do
     assert {:error, %Srs5g.Error{}} = Srs5g.Sia.get_berkas(client, "../admin", "8")
   end
+
+  test "rejects a bad second id", %{client: client} do
+    assert {:error, %Srs5g.Error{}} = Srs5g.Sia.get_berkas(client, "123", "../8")
+  end
+
+  test "rejects a decoded JSON body on a download", %{bypass: bypass, client: client} do
+    Bypass.expect(bypass, "GET", "/sia/api/internal/cetak-transkip-sementara", fn conn ->
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.resp(200, Jason.encode!(%{"error" => "sso required"}))
+    end)
+
+    assert {:error, %Srs5g.Error{message: "unexpected download response"}} =
+             Srs5g.Sia.transkrip_sementara(client, "000000000")
+  end
 end

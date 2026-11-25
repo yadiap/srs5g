@@ -67,6 +67,12 @@ defmodule Srs5g.QueriesTest do
     assert query =~ "getLaporanAjuanSanggah(isProccess: false)"
   end
 
+  test "laporan_ajuan_sanggah/2 rejects non-boolean input", %{client: client} do
+    assert_raise FunctionClauseError, fn ->
+      apply(Srs5g, :laporan_ajuan_sanggah, [client, "true"])
+    end
+  end
+
   test "ajuan_sanggah/1 selects sanggah fields", %{bypass: bypass, client: client} do
     respond(bypass, %{"data" => %{"ajuanSanggah" => []}})
 

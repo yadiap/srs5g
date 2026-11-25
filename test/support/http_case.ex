@@ -32,6 +32,8 @@ defmodule Srs5g.HTTPCase do
         {:request, Jason.decode!(raw), Plug.Conn.get_req_header(conn, "authorization")}
       )
 
+      send(test_pid, {:raw_request, raw})
+
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
       |> Plug.Conn.resp(status, if(is_binary(body), do: body, else: Jason.encode!(body)))
