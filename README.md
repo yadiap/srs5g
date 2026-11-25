@@ -46,7 +46,7 @@ bodies, which can contain student data.
 | Module | Default URL |
 |--------|-------------|
 | `Srs5g` | `https://api-srs.ut.ac.id/backend-srs/api/graphql` |
-| `Srs5g` (`endpoint: :kelulusan`) | `https://api-srs.ut.ac.id/kelulusan/api/graphql` |
+| `Srs5g` (kelulusan operations) | `https://api-srs.ut.ac.id/kelulusan/api/graphql` |
 | `Srs5g.Sia` | `https://api-sia.ut.ac.id/global-rest/api/internal` |
 
 Override with `config :srs5g, base_url: ..., kelulusan_url: ..., sia_url: ...`
