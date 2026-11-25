@@ -18,7 +18,7 @@ defmodule Srs5g.PagedQueriesTest do
 
     assert_received {:request, %{"query" => query, "variables" => variables}, _headers}
     assert query =~ "query getDataPribadiValid"
-    assert query =~ "dpSementaraInfoUt"
+    assert query =~ "dataPribadiInfoUt"
     assert variables == %{"limit" => 10, "skip" => 0, "search" => "", "sort" => nil, "tahap" => 1}
   end
 
