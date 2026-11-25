@@ -52,34 +52,124 @@ bodies, which can contain student data.
 Override with `config :srs5g, base_url: ..., kelulusan_url: ..., sia_url: ...`
 or with the matching options to `Srs5g.Client.new/1`.
 
-## Operations
+## Operations and parameters
 
-Main GraphQL:
+All functions take the client first and return `{:ok, map()}` or
+`{:error, %Srs5g.Error{}}`. A function with no parameters sends an empty
+variables object `%{}`.
 
-- `upbjj/1`
-- `program_studi/1`
-- `waktu_validasi/1`
-- `waktu_validasi_sanggah_rpl/1`
-- `laporan_ajuan_sanggah/2`
-- `ajuan_sanggah/1`
-- `data_pribadi_valid/2`
-- `search_data_validasi/2`
-- `peragaan_dp_by_params/2`
-- `all_bill_mhs/2`
+Parameter maps use the GraphQL variable names, shown as string keys. Atom keys
+work too; they are encoded as JSON strings. The library does not validate enum
+values, so an invalid `orderBy`/`sort` comes back as a GraphQL error.
 
-Kelulusan GraphQL:
+### Client
 
-- `log_gagal_entry_yudisium/2`
-- `data_entry_yudisium/2`
-- `check_data_penjaringan_1on1/3`
-- `data_drop_mata_kuliah/2`
-- `info_entry_yudisium/2`
-- `update_ipk_1_1/2`
+`Srs5g.Client.new/1` accepts:
 
-api-sia downloads, returning `{:ok, binary}`:
+| Option | Type | Default |
+|--------|------|---------|
+| `:token` | string or nil | nil |
+| `:base_url` | string | main SRS URL |
+| `:kelulusan_url` | string | kelulusan URL |
+| `:sia_url` | string | api-sia URL |
+| `:req_options` | keyword | `[]` |
 
-- `Srs5g.Sia.transkrip_sementara/3`
-- `Srs5g.Sia.get_berkas/3`
+`Srs5g.login/3` takes `email`, `password`, and the same options as
+`Client.new/1` except `:token`.
+
+### Main GraphQL
+
+| Function | Parameters |
+|----------|------------|
+| `upbjj/1` | none |
+| `program_studi/1` | none |
+| `waktu_validasi/1` | none |
+| `waktu_validasi_sanggah_rpl/1` | none |
+| `ajuan_sanggah/1` | none |
+| `laporan_ajuan_sanggah/2` | `is_proccess`, boolean, sent inline in the query. `true` in the source collection. |
+| `data_pribadi_valid/2` | parameter map, see below |
+| `search_data_validasi/2` | parameter map, see below |
+| `peragaan_dp_by_params/2` | `nim`, string, sent as the `$nim` variable |
+| `all_bill_mhs/2` | `nim`, string, sent inline in the query |
+
+`data_pribadi_valid(client, params)` accepts `orderBy`, `limit`, `sort`, `skip`,
+`search`, and `tahap`. Defaults:
+
+```elixir
+%{"limit" => 10, "skip" => 0, "search" => "", "sort" => nil, "tahap" => 1}
+```
+
+`orderBy` is not sent unless you pass it. `limit`, `skip`, and `tahap` are
+integers. `orderBy` and `sort` are enum strings defined by the API.
+
+`search_data_validasi(client, params)` accepts `search`, `limit`, `skip`,
+`orderBy`, `sort`, `tahap`, and `laporan`. Defaults:
+
+```elixir
+%{
+  "search" => "",
+  "limit" => 10,
+  "skip" => 0,
+  "sort" => nil,
+  "tahap" => 1,
+  "laporan" => true
+}
+```
+
+`search`, `limit`, and `skip` are required by GraphQL and are always filled
+from the defaults. The collection notes that `laporan: true` allows checking
+tahap 1 and 2.
+
+Example:
+
+```elixir
+{:ok, page} =
+  Srs5g.search_data_validasi(client, %{
+    "search" => "123456789",
+    "limit" => 25,
+    "skip" => 0,
+    "tahap" => 1,
+    "laporan" => false
+  })
+```
+
+### Kelulusan GraphQL
+
+| Function | Parameters |
+|----------|------------|
+| `log_gagal_entry_yudisium/2` | payload map: `kodeProdi` string, `masa` string, `tahap` integer or nil. Sent as `%{"payload" => payload}`. |
+| `data_entry_yudisium/2` | flat map: `masa` string (required), `kodeProdi` string (required), `tahap` integer or nil. |
+| `check_data_penjaringan_1on1/3` | `nim` string and `masa` string. Both are sent inline and escaped. |
+| `data_drop_mata_kuliah/2` | `nim` string, sent inline and escaped. |
+| `info_entry_yudisium/2` | payload map sent as `%{"payload" => payload}`. The source sample uses `kodeProgramStudi` string and `masa` string. |
+| `update_ipk_1_1/2` | `nim` string, sent as the `$nim` variable. This writes data. |
+
+Examples:
+
+```elixir
+{:ok, logs} =
+  Srs5g.log_gagal_entry_yudisium(client, %{
+    "kodeProdi" => "51",
+    "masa" => "20261",
+    "tahap" => nil
+  })
+
+{:ok, rows} =
+  Srs5g.data_entry_yudisium(client, %{
+    "kodeProdi" => "51",
+    "masa" => "20261",
+    "tahap" => nil
+  })
+```
+
+### api-sia downloads
+
+Both return `{:ok, binary}` with the file body.
+
+| Function | Parameters |
+|----------|------------|
+| `Srs5g.Sia.transkrip_sementara/3` | `nim` string, `type` string, default `"rpl"`. Sent as query params. |
+| `Srs5g.Sia.get_berkas/3` | `transkrip_id` and `jenis_id`, each matching `~r/^[A-Za-z0-9_-]+$/`; sent as path segments. Invalid ids return `{:error, %Srs5g.Error{}}`. |
 
 ## Pagination
 
