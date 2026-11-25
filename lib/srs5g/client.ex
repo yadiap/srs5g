@@ -71,7 +71,9 @@ defmodule Srs5g.Client do
   end
 
   defp with_auth(opts, nil), do: opts
-  defp with_auth(opts, token), do: Keyword.put(opts, :headers, [{"authorization", "Bearer #{token}"}])
+
+  defp with_auth(opts, token),
+    do: Keyword.put(opts, :headers, [{"authorization", "Bearer #{token}"}])
 
   defp decode(body) when is_map(body) do
     cond do

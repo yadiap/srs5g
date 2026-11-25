@@ -14,8 +14,7 @@ defmodule Srs5g.ClientTest do
     assert {:ok, %{"ok" => true}} =
              Client.graphql(client, "query { ok }", %{"a" => 1})
 
-    assert_received {:request, %{"query" => "query { ok }", "variables" => %{"a" => 1}},
-                     headers}
+    assert_received {:request, %{"query" => "query { ok }", "variables" => %{"a" => 1}}, headers}
 
     assert headers == ["Bearer test-token"]
   end

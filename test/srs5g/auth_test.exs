@@ -28,6 +28,7 @@ defmodule Srs5g.AuthTest do
   } do
     respond(bypass, %{"data" => %{"loginUser" => nil}})
 
-    assert {:error, %Srs5g.Error{}} = Srs5g.login("user@example.test", "secret", base_url: base_url)
+    assert {:error, %Srs5g.Error{}} =
+             Srs5g.login("user@example.test", "secret", base_url: base_url)
   end
 end

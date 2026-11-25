@@ -533,9 +533,7 @@ defmodule Srs5g do
   @spec login(String.t(), String.t(), keyword()) :: {:ok, Client.t()} | {:error, Error.t()}
   def login(email, password, opts \\ []) do
     client =
-      Client.new(
-        Keyword.take(opts, [:base_url, :kelulusan_url, :sia_url, :req_options])
-      )
+      Client.new(Keyword.take(opts, [:base_url, :kelulusan_url, :sia_url, :req_options]))
 
     case Client.graphql(client, @login_query, %{
            "user" => %{"email" => email, "password" => password}
@@ -583,7 +581,11 @@ defmodule Srs5g do
 
   @spec data_pribadi_valid(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def data_pribadi_valid(client, params \\ %{}) do
-    Client.graphql(client, @data_pribadi_valid_query, Map.merge(@data_pribadi_valid_defaults, params))
+    Client.graphql(
+      client,
+      @data_pribadi_valid_query,
+      Map.merge(@data_pribadi_valid_defaults, params)
+    )
   end
 
   @search_data_validasi_defaults %{

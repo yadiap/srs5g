@@ -26,7 +26,11 @@ defmodule Srs5g.HTTPCase do
 
     Bypass.stub(bypass, "POST", path, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      send(test_pid, {:request, Jason.decode!(raw), Plug.Conn.get_req_header(conn, "authorization")})
+
+      send(
+        test_pid,
+        {:request, Jason.decode!(raw), Plug.Conn.get_req_header(conn, "authorization")}
+      )
 
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
