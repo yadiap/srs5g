@@ -386,6 +386,145 @@ defmodule Srs5g do
   }
   """
 
+  @peragaan_dp_by_params_query """
+  query getPeragaanDpByParams($nim: String) {
+    getPeragaanDpByParams(payload: { nim: $nim }) {
+      createdBy
+      createdAt
+      id
+      idCmhs
+      nim
+      nac
+      namaMahasiswa
+      batch
+
+      kodeStatusDp
+      keteranganStatusDp
+
+      idUpbjj
+      kodeUpbjj
+      namaUpbjj
+
+      kodeJenjang
+      namaJenjang
+
+      isPendidikanTerakhirSlta
+      namaSekolahAsal
+      alamatSekolahAsal
+
+      namaFakultas
+      kodeFakultas
+
+      namaProgramStudi
+      kodeProgramStudi
+
+      namaSipas
+      kodeSipas
+
+      nik
+      tempatLahirMhs
+      tanggalLahirMhs
+      namaAgama
+      jenisKelamin
+      kewarganegaraan
+      namaIbuKandung
+      statusKawin
+
+      masaRegistrasiAwal
+      keteranganMasaRegistrasiAwal
+
+      alamatMahasiswa
+      namaProvinsi
+      namaKabko
+      kodePos
+      namaPos
+      namaKecamatan
+      nomorHpMahasiswa
+      nomorTeleponMhs
+      nomorTeleponMhs2
+      nomorTeleponKantor
+      nomorKontakKerabat
+      alamatEmailMhs
+      alamatEmailAlternatif
+      idProgressAdmisi
+      keteranganProgressAdmisi
+      akunFb
+      akunIg
+      akunTwitter
+      namaPendidikanAkhir
+      pernahKuliah
+      nomorIjazah
+      tahunIjazah
+      namaJurusanAsal
+      ipkDp
+      ipkAsal
+      statusPengajuanAlihKredit
+      nirmAsal
+      perguruanTinggiAsal
+      statusKerja
+      sumberInformasi
+      tujuanMasuk
+      lamaStudi
+      keteranganLamaStudi
+      namaBank
+      nomorRekening
+      namaPemilikRekening
+      menggunakanAlatBantu
+      namaKategoriDisabilitas
+      keteranganDisabilitas
+      namaTingkatMengajar
+      bidangStudiGuru
+      bidangStudiDiajarkan
+      nomorNuptk
+      namaLamaAjar
+      tempatMengajar
+      statusGuru
+      idPokjar
+      namaPokjar
+      alamatPokjar
+      emailPokjar
+      nomorHpPokjar
+
+      validatorVervalSatu {
+        namaValidator
+        upbjjValidator
+        unitValidator
+        tanggalValidasi
+      }
+      validatorVervalDua {
+        namaValidator
+        upbjjValidator
+        unitValidator
+      }
+    }
+  }
+  """
+
+  @all_bill_mhs_query """
+  query {
+    getAllBillMhs(payload: { nim: __NIM__ }) {
+      data {
+        idmasa
+        masa
+        ketmasa
+        nobilling
+        idjenisbayar
+        keteranganjenisbayar
+        totalbayar
+        idstatusbilling
+        keteranganstatusbilling
+        idstatusbayar
+        keteranganstatusbayar
+        tanggallunas
+        countdownstart
+        countdownfinish
+      }
+      tagihanSaatIni
+      totalTagihanLunas
+    }
+  }
+  """
+
   @doc """
   Logs in with `loginUser` and returns a client carrying the bearer token.
 
@@ -515,5 +654,16 @@ defmodule Srs5g do
   @spec update_ipk_1_1(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def update_ipk_1_1(client, nim) do
     Client.graphql(client, @update_ipk_1_1_query, %{"nim" => nim}, endpoint: :kelulusan)
+  end
+
+  @spec peragaan_dp_by_params(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def peragaan_dp_by_params(client, nim) do
+    Client.graphql(client, @peragaan_dp_by_params_query, %{"nim" => nim})
+  end
+
+  @spec all_bill_mhs(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def all_bill_mhs(client, nim) do
+    query = String.replace(@all_bill_mhs_query, "__NIM__", Jason.encode!(nim))
+    Client.graphql(client, query, %{})
   end
 end
