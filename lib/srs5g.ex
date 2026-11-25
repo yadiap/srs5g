@@ -94,6 +94,187 @@ defmodule Srs5g do
   }
   """
 
+  @data_pribadi_valid_query """
+  query getDataPribadiValid(
+    $orderBy: DataPribadiFieldsEnum
+    $limit: Int
+    $sort: SortByEnum
+    $skip: Int
+    $search: String
+    $tahap: Int
+  ) {
+    getDataPribadiValid(
+      orderBy: $orderBy
+      limit: $limit
+      sort: $sort
+      skip: $skip
+      search: $search
+      tahap: $tahap
+    ) {
+      totalPages
+      totalItems
+      currentPage
+      data {
+        id
+        batch
+        namaMahasiswa
+        keterangan
+        statusValidasiDp {
+          keterangan
+        }
+        dpSementara {
+          id
+          nac
+        }
+        nim
+        dataPribadiInfoUt {
+          upbjj {
+            namaUpbjj
+          }
+          programStudi {
+            kodeProgramStudi
+            fakultasData {
+              namaFakultas
+            }
+          }
+        }
+        dataPribadiInfoPokjar {
+          pokjarUt {
+            namaPokjar
+          }
+        }
+      }
+    }
+  }
+  """
+
+  @search_data_validasi_query """
+  query searchDataValidasi(
+    $search: String!
+    $limit: Int!
+    $skip: Int!
+    $orderBy: DataPribadiSementaraFieldsEnum
+    $sort: SortByEnum
+    $tahap: Int
+    $laporan: Boolean
+  ) {
+    searchDataValidasi(
+      search: $search
+      limit: $limit
+      skip: $skip
+      orderBy: $orderBy
+      sort: $sort
+      tahap: $tahap
+      laporan: $laporan
+    ) {
+      totalPages
+      totalItems
+      currentPage
+      data {
+        id
+        batch
+        nac
+        namaMahasiswa
+        masaRegistrasiAwal
+        idValidator
+        updatedAt
+        validator {
+          id
+          name
+          group {
+            namaGroup
+            unit {
+              name
+            }
+          }
+        }
+        updatedAt
+        keterangan
+        infoKontak {
+          updatedAt
+          noHpMahasiswa
+          alamatEmailMahasiswa
+        }
+        manajemenBerkasHeader {
+          updatedAt
+        }
+        billingHeader {
+          idStatusTerbayar
+          idStatusBilling
+          statusTerbayar {
+            id
+            keterangan
+          }
+        }
+        dataPribadi {
+          createdAt
+          updatedAt
+          nim
+          statusValidasiDp {
+            keterangan
+          }
+          tVervalMhs {
+            id
+            idMhs
+            idValidator
+            updatedAt
+            user {
+              id
+              name
+              group {
+                namaGroup
+                unit {
+                  name
+                }
+              }
+            }
+            statusValidasiDp {
+              id
+              kodeStatusValidasi
+              keterangan
+            }
+          }
+        }
+        statusValidasiDp {
+          keterangan
+        }
+        tSkorMhs {
+          idMhs: id_mhs
+          nilai
+          kodeSkor
+        }
+        dpSementaraInfoUt {
+          updatedAt
+          idCmhs
+          upbjj {
+            namaUpbjj
+          }
+          sipas {
+            namaSipas
+          }
+          programStudi {
+            updatedAt
+            kodeProgramStudi
+            komponenSkor
+            fakultasData {
+              updatedAt
+              id
+              namaFakultas
+              kodeFakultas
+            }
+          }
+        }
+        dpSementaraInfoPokjar {
+          updatedAt
+          pokjarUt {
+            namaPokjar
+          }
+        }
+      }
+    }
+  }
+  """
+
   @doc """
   Logs in with `loginUser` and returns a client carrying the bearer token.
 
@@ -141,4 +322,35 @@ defmodule Srs5g do
 
   @spec ajuan_sanggah(Client.t()) :: {:ok, map()} | {:error, Error.t()}
   def ajuan_sanggah(client), do: Client.graphql(client, @ajuan_sanggah_query)
+
+  @data_pribadi_valid_defaults %{
+    "limit" => 10,
+    "skip" => 0,
+    "search" => "",
+    "sort" => nil,
+    "tahap" => 1
+  }
+
+  @spec data_pribadi_valid(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def data_pribadi_valid(client, params \\ %{}) do
+    Client.graphql(client, @data_pribadi_valid_query, Map.merge(@data_pribadi_valid_defaults, params))
+  end
+
+  @search_data_validasi_defaults %{
+    "search" => "",
+    "limit" => 10,
+    "skip" => 0,
+    "sort" => nil,
+    "tahap" => 1,
+    "laporan" => true
+  }
+
+  @spec search_data_validasi(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def search_data_validasi(client, params \\ %{}) do
+    Client.graphql(
+      client,
+      @search_data_validasi_query,
+      Map.merge(@search_data_validasi_defaults, params)
+    )
+  end
 end
