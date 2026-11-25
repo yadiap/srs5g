@@ -528,6 +528,10 @@ defmodule Srs5g do
   @doc """
   Logs in with `loginUser` and returns a client carrying the bearer token.
 
+  `email` and `password` are sent as the `$user` variable. `opts` accepts
+  `:base_url`, `:kelulusan_url`, `:sia_url`, and `:req_options`, like
+  `Srs5g.Client.new/1`.
+
   There is no refresh mutation. Call this again when a request returns 401.
   """
   @spec login(String.t(), String.t(), keyword()) :: {:ok, Client.t()} | {:error, Error.t()}
@@ -549,25 +553,56 @@ defmodule Srs5g do
     end
   end
 
+  @doc """
+  Fetches the UPBJJ list used by filters (`getAllUpbjjForFilter`).
+
+  Takes no variables. Returns `{:ok, %{"getAllUpbjjForFilter" => list}}`.
+  """
   @spec upbjj(Client.t()) :: {:ok, map()} | {:error, Error.t()}
   def upbjj(client), do: Client.graphql(client, @upbjj_query)
 
+  @doc """
+  Fetches the program studi list used by filters (`getAllProgramStudiForFilter`).
+
+  Takes no variables. Returns `{:ok, %{"getAllProgramStudiForFilter" => list}}`.
+  """
   @spec program_studi(Client.t()) :: {:ok, map()} | {:error, Error.t()}
   def program_studi(client), do: Client.graphql(client, @program_studi_query)
 
+  @doc """
+  Fetches the current validation schedule (`getWaktuValidasi`).
+
+  Takes no variables. Returns validation and registration window fields.
+  """
   @spec waktu_validasi(Client.t()) :: {:ok, map()} | {:error, Error.t()}
   def waktu_validasi(client), do: Client.graphql(client, @waktu_validasi_query)
 
+  @doc """
+  Fetches the RPL sanggah validation schedule (`getWaktuValidasiSanggahRPL`).
+
+  Takes no variables. Returns the same window fields as `waktu_validasi/1`.
+  """
   @spec waktu_validasi_sanggah_rpl(Client.t()) :: {:ok, map()} | {:error, Error.t()}
   def waktu_validasi_sanggah_rpl(client),
     do: Client.graphql(client, @waktu_validasi_sanggah_rpl_query)
 
+  @doc """
+  Fetches the sanggah report (`getLaporanAjuanSanggah`).
+
+  `is_proccess` must be a boolean and is sent inline as `isProccess`.
+  Takes no other variables.
+  """
   @spec laporan_ajuan_sanggah(Client.t(), boolean()) :: {:ok, map()} | {:error, Error.t()}
   def laporan_ajuan_sanggah(client, is_proccess) when is_boolean(is_proccess) do
     query = String.replace(@laporan_ajuan_sanggah_query, "IS_PROCCESS", to_string(is_proccess))
     Client.graphql(client, query)
   end
 
+  @doc """
+  Fetches all sanggah submissions (`ajuanSanggah`).
+
+  Takes no variables. Returns `{:ok, %{"ajuanSanggah" => list}}`.
+  """
   @spec ajuan_sanggah(Client.t()) :: {:ok, map()} | {:error, Error.t()}
   def ajuan_sanggah(client), do: Client.graphql(client, @ajuan_sanggah_query)
 
@@ -579,6 +614,17 @@ defmodule Srs5g do
     "tahap" => 1
   }
 
+  @doc """
+  Fetches validated personal data (`getDataPribadiValid`).
+
+  `params` accepts `orderBy`, `limit`, `skip`, `search`, `sort`, and `tahap`.
+  Defaults:
+
+      %{"limit" => 10, "skip" => 0, "search" => "", "sort" => nil, "tahap" => 1}
+
+  `orderBy` is omitted unless passed. `limit`, `skip`, and `tahap` are integers;
+  `orderBy` and `sort` are API enum strings. Extra keys are forwarded.
+  """
   @spec data_pribadi_valid(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def data_pribadi_valid(client, params \\ %{}) do
     Client.graphql(
@@ -597,6 +643,25 @@ defmodule Srs5g do
     "laporan" => true
   }
 
+  @doc """
+  Searches validation rows (`searchDataValidasi`).
+
+  `params` accepts `search`, `limit`, `skip`, `orderBy`, `sort`, `tahap`, and
+  `laporan`. Defaults:
+
+      %{
+        "search" => "",
+        "limit" => 10,
+        "skip" => 0,
+        "sort" => nil,
+        "tahap" => 1,
+        "laporan" => true
+      }
+
+  `search`, `limit`, and `skip` are required by GraphQL and are always filled.
+  `laporan: true` allows checking tahap 1 and 2. `orderBy` is omitted unless
+  passed. Pagination is offset based.
+  """
   @spec search_data_validasi(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def search_data_validasi(client, params \\ %{}) do
     Client.graphql(
@@ -606,6 +671,13 @@ defmodule Srs5g do
     )
   end
 
+  @doc """
+  Fetches failed yudisium entry logs (`getLogGagalEntryYudisium`).
+
+  `payload` accepts `kodeProdi` (string), `masa` (string), and `tahap`
+  (integer or nil). It is sent as `%{"payload" => payload}` to the kelulusan
+  endpoint. The API type name is spelled `ArgEnrtyYudisum`; keep it as is.
+  """
   @spec log_gagal_entry_yudisium(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def log_gagal_entry_yudisium(client, payload) do
     Client.graphql(
@@ -616,11 +688,23 @@ defmodule Srs5g do
     )
   end
 
+  @doc """
+  Fetches yudisium entry rows (`getDataEntryYudisium`).
+
+  `params` is sent flat, not wrapped in `payload`. Required GraphQL variables:
+  `masa` (string) and `kodeProdi` (string). Optional: `tahap` (integer or nil).
+  """
   @spec data_entry_yudisium(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def data_entry_yudisium(client, params) do
     Client.graphql(client, @data_entry_yudisium_query, params, endpoint: :kelulusan)
   end
 
+  @doc """
+  Checks one student for yudisium data (`CheckDataPenjaringan1on1`).
+
+  `nim` and `masa` are strings sent inline in the query, escaped with
+  `Jason.encode!/1`. Takes no variables.
+  """
   @spec check_data_penjaringan_1on1(Client.t(), String.t(), String.t()) ::
           {:ok, map()} | {:error, Error.t()}
   def check_data_penjaringan_1on1(client, nim, masa) do
@@ -632,12 +716,24 @@ defmodule Srs5g do
     Client.graphql(client, query, %{}, endpoint: :kelulusan)
   end
 
+  @doc """
+  Fetches dropped course rows (`getDataDropMataKuliah`).
+
+  `nim` is a string sent inline in the query, escaped with `Jason.encode!/1`.
+  Takes no variables.
+  """
   @spec data_drop_mata_kuliah(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def data_drop_mata_kuliah(client, nim) do
     query = String.replace(@data_drop_mata_kuliah_query, "__NIM__", Jason.encode!(nim))
     Client.graphql(client, query, %{}, endpoint: :kelulusan)
   end
 
+  @doc """
+  Fetches yudisium entry info (`getInfoEntryYudisium`).
+
+  `payload` is sent as `%{"payload" => payload}`. The source sample uses
+  `kodeProgramStudi` (string) and `masa` (string).
+  """
   @spec info_entry_yudisium(Client.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def info_entry_yudisium(client, payload) do
     Client.graphql(
@@ -649,7 +745,9 @@ defmodule Srs5g do
   end
 
   @doc """
-  Recomputes the student's IPK on the server.
+  Recomputes the student's IPK on the server (`updateIPK1_1`).
+
+  `nim` is a required string sent as the `$nim` variable.
 
   This mutation writes data. It is never called by this library on its own.
   """
@@ -658,11 +756,23 @@ defmodule Srs5g do
     Client.graphql(client, @update_ipk_1_1_query, %{"nim" => nim}, endpoint: :kelulusan)
   end
 
+  @doc """
+  Fetches a DP preview by NIM (`getPeragaanDpByParams`).
+
+  `nim` is sent as the nullable `$nim` variable inside
+  `payload: { nim: $nim }`. Returns the full DP record with validators.
+  """
   @spec peragaan_dp_by_params(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def peragaan_dp_by_params(client, nim) do
     Client.graphql(client, @peragaan_dp_by_params_query, %{"nim" => nim})
   end
 
+  @doc """
+  Fetches a student's billing rows (`getAllBillMhs`).
+
+  `nim` is a string sent inline in the query, escaped with `Jason.encode!/1`.
+  Takes no variables.
+  """
   @spec all_bill_mhs(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def all_bill_mhs(client, nim) do
     query = String.replace(@all_bill_mhs_query, "__NIM__", Jason.encode!(nim))

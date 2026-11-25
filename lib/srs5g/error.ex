@@ -11,6 +11,11 @@ defmodule Srs5g.Error do
           errors: list() | nil
         }
 
+  @doc """
+  Builds an error from a message, an exception, or a list of GraphQL errors.
+
+  A list is joined into `:message` by `"message"` values and kept in `:errors`.
+  """
   @spec new(String.t() | Exception.t() | list()) :: t()
   def new(message) when is_binary(message), do: %__MODULE__{message: message}
 
@@ -21,6 +26,13 @@ defmodule Srs5g.Error do
     %__MODULE__{message: join_messages(errors), errors: errors}
   end
 
+  @doc """
+  Builds an error from a non-2xx HTTP response.
+
+  The message is `"HTTP <status>"`, plus GraphQL error messages when the body
+  has an `errors` list. The full body is not included, to avoid leaking student
+  data.
+  """
   @spec from_response(integer(), term()) :: t()
   def from_response(status, body) do
     messages = error_messages(body)

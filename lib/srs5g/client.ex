@@ -20,6 +20,20 @@ defmodule Srs5g.Client do
           req_options: keyword()
         }
 
+  @doc """
+  Builds a client.
+
+  Options:
+
+    * `:token` - bearer token; `nil` sends no authorization header
+    * `:base_url` - main GraphQL URL
+    * `:kelulusan_url` - kelulusan GraphQL URL
+    * `:sia_url` - api-sia base URL
+    * `:req_options` - keyword passed to every `Req` request
+
+  URLs fall back to the built-in SRS defaults, then to `:srs5g` application
+  config when set.
+  """
   @spec new(keyword()) :: t()
   def new(opts \\ []) do
     %__MODULE__{
@@ -31,6 +45,18 @@ defmodule Srs5g.Client do
     }
   end
 
+  @doc """
+  Sends a GraphQL document and variables as JSON.
+
+  `opts` accepts `:endpoint`, either `:main` (default) or `:kelulusan`.
+
+  Returns `{:ok, data}` with the decoded `data` object. A response containing
+  GraphQL `errors` returns `{:error, %Srs5g.Error{}}` even on HTTP 200. HTTP and
+  transport failures also return `{:error, %Srs5g.Error{}}`.
+
+  GraphQL POSTs never retry automatically. Variables that cannot be JSON
+  encoded return `{:error, %Srs5g.Error{}}` without a request.
+  """
   @spec graphql(t(), String.t(), map(), keyword()) :: {:ok, map() | nil} | {:error, Error.t()}
   def graphql(%__MODULE__{} = client, query, variables \\ %{}, opts \\ []) do
     url = endpoint_url(client, Keyword.get(opts, :endpoint, :main))
@@ -56,6 +82,13 @@ defmodule Srs5g.Client do
     end
   end
 
+  @doc """
+  Sends a GET request to `url`.
+
+  `opts` are passed to `Req.get/2`; `:params` adds query parameters. Used for
+  api-sia downloads. Returns `{:ok, %Req.Response{}}` on 2xx and an error tuple
+  otherwise. GET requests keep Req's normal safe retry.
+  """
   @spec get(t(), String.t(), keyword()) :: {:ok, Req.Response.t()} | {:error, Error.t()}
   def get(%__MODULE__{} = client, url, opts \\ []) do
     case Req.get(request(client), Keyword.merge([url: url], opts)) do

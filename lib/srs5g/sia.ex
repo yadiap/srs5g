@@ -7,6 +7,13 @@ defmodule Srs5g.Sia do
 
   @id_format ~r/^[A-Za-z0-9_-]+$/
 
+  @doc """
+  Downloads a temporary transcript (`cetak-transkip-sementara`).
+
+  `nim` is the student NIM. `type` defaults to `"rpl"`; both are sent as query
+  params. Returns `{:ok, binary}` only when the response body is a binary; a
+  decoded JSON error body returns `{:error, %Srs5g.Error{}}`.
+  """
   @spec transkrip_sementara(Client.t(), String.t(), String.t()) ::
           {:ok, binary()} | {:error, Error.t()}
   def transkrip_sementara(client, nim, type \\ "rpl") do
@@ -14,6 +21,14 @@ defmodule Srs5g.Sia do
     download(client, url, params: [nim: nim, type: type])
   end
 
+  @doc """
+  Downloads an admission file (`get-berkas-admisi/transkrip/{id}/{jenis}`).
+
+  `transkrip_id` and `jenis_id` must each match `~r/^[A-Za-z0-9_-]+$/`;
+  otherwise returns `{:error, %Srs5g.Error{}}` without a request.
+
+  Returns `{:ok, binary}` only when the response body is a binary.
+  """
   @spec get_berkas(Client.t(), String.t(), String.t()) :: {:ok, binary()} | {:error, Error.t()}
   def get_berkas(client, transkrip_id, jenis_id) do
     with :ok <- validate_id(transkrip_id),
