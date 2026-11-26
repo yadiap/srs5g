@@ -78,12 +78,78 @@ defmodule Srs5g.SsoTest do
     assert {:error, %Srs5g.Error{}} = Srs5g.Sso.wait_for_token(device, opts)
   end
 
+  test "login_sso exchanges the Microsoft token for an SRS token", %{bypass: bypass, opts: opts} do
+    stub_form(bypass, @device_url, %{
+      "device_code" => "device-code-1",
+      "user_code" => "ABCD-1234",
+      "verification_uri" => "https://example.test/device",
+      "expires_in" => 900,
+      "interval" => 1
+    })
+
+    stub_form(bypass, @token_url, %{"access_token" => "ms-token"})
+
+    test_pid = self()
+
+    Bypass.stub(bypass, "POST", "/graphql", fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+
+      send(
+        test_pid,
+        {:graphql, Jason.decode!(raw), Plug.Conn.get_req_header(conn, "authorization")}
+      )
+
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.resp(200, Jason.encode!(%{"data" => %{"loginSso" => "srs-token"}}))
+    end)
+
+    opts =
+      opts ++
+        [
+          base_url: "http://localhost:#{bypass.port}/graphql",
+          on_prompt: fn device -> send(test_pid, {:prompt, device["user_code"]}) end
+        ]
+
+    assert {:ok, %Srs5g.Client{token: "srs-token"}} = Srs5g.login_sso(opts)
+    assert_received {:prompt, "ABCD-1234"}
+    assert_received {:graphql, %{"query" => query}, ["Bearer ms-token"]}
+    assert query =~ "loginSso"
+  end
+
+  test "login_sso returns an error when loginSso has no token", %{bypass: bypass, opts: opts} do
+    stub_form(bypass, @device_url, %{
+      "device_code" => "device-code-1",
+      "user_code" => "ABCD-1234",
+      "verification_uri" => "https://example.test/device",
+      "expires_in" => 900,
+      "interval" => 1
+    })
+
+    stub_form(bypass, @token_url, %{"access_token" => "ms-token"})
+
+    Bypass.stub(bypass, "POST", "/graphql", fn conn ->
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.resp(200, Jason.encode!(%{"data" => %{"loginSso" => nil}}))
+    end)
+
+    opts =
+      opts ++
+        [
+          base_url: "http://localhost:#{bypass.port}/graphql",
+          on_prompt: fn _device -> :ok end
+        ]
+
+    assert {:error, %Srs5g.Error{}} = Srs5g.login_sso(opts)
+  end
+
   defp stub_form(bypass, path, body) do
     stub_form_sequence(bypass, path, [body])
   end
 
   defp stub_form_sequence(bypass, path, bodies) do
-    agent = start_supervised!({Agent, fn -> bodies end})
+    agent = start_supervised!({Agent, fn -> bodies end}, id: make_ref())
     test_pid = self()
 
     Bypass.stub(bypass, "POST", path, fn conn ->
