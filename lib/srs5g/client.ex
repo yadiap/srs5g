@@ -8,15 +8,17 @@ defmodule Srs5g.Client do
   @default_base_url "https://api-srs.ut.ac.id/backend-srs/api/graphql"
   @default_kelulusan_url "https://api-srs.ut.ac.id/kelulusan/api/graphql"
   @default_sia_url "https://api-sia.ut.ac.id/global-rest/api/internal"
+  @default_sia_graphql_url "https://api-sia.ut.ac.id/backend-sia/api/graphql"
 
   @derive {Inspect, except: [:token]}
-  defstruct [:token, :base_url, :kelulusan_url, :sia_url, req_options: []]
+  defstruct [:token, :base_url, :kelulusan_url, :sia_url, :sia_graphql_url, req_options: []]
 
   @type t :: %__MODULE__{
           token: String.t() | nil,
           base_url: String.t(),
           kelulusan_url: String.t(),
           sia_url: String.t(),
+          sia_graphql_url: String.t(),
           req_options: keyword()
         }
 
@@ -28,7 +30,8 @@ defmodule Srs5g.Client do
     * `:token` - bearer token; `nil` sends no authorization header
     * `:base_url` - main GraphQL URL
     * `:kelulusan_url` - kelulusan GraphQL URL
-    * `:sia_url` - api-sia base URL
+    * `:sia_url` - api-sia base URL for REST downloads
+    * `:sia_graphql_url` - api-sia GraphQL URL; a different schema from `:base_url`
     * `:req_options` - keyword passed to every `Req` request
 
   URLs fall back to the built-in SRS defaults, then to `:srs5g` application
@@ -41,6 +44,8 @@ defmodule Srs5g.Client do
       base_url: opts[:base_url] || default(:base_url, @default_base_url),
       kelulusan_url: opts[:kelulusan_url] || default(:kelulusan_url, @default_kelulusan_url),
       sia_url: opts[:sia_url] || default(:sia_url, @default_sia_url),
+      sia_graphql_url:
+        opts[:sia_graphql_url] || default(:sia_graphql_url, @default_sia_graphql_url),
       req_options: Keyword.get(opts, :req_options, [])
     }
   end
@@ -48,7 +53,9 @@ defmodule Srs5g.Client do
   @doc """
   Sends a GraphQL document and variables as JSON.
 
-  `opts` accepts `:endpoint`, either `:main` (default) or `:kelulusan`.
+  `opts` accepts `:endpoint`, one of `:main` (default), `:kelulusan`, or
+  `:sia`. `:sia` is a separate schema on a separate host; a field that exists on
+  both can return different types.
 
   Returns `{:ok, data}` with the decoded `data` object. A response containing
   GraphQL `errors` returns `{:error, %Srs5g.Error{}}` even on HTTP 200. HTTP and
@@ -107,6 +114,7 @@ defmodule Srs5g.Client do
 
   defp endpoint_url(client, :main), do: client.base_url
   defp endpoint_url(client, :kelulusan), do: client.kelulusan_url
+  defp endpoint_url(client, :sia), do: client.sia_graphql_url
 
   defp request(client, opts \\ []) do
     [receive_timeout: 60_000]

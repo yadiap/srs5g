@@ -14,7 +14,8 @@ defmodule Srs5g.HTTPCase do
         [
           base_url: "http://localhost:#{bypass.port}/graphql",
           kelulusan_url: "http://localhost:#{bypass.port}/kelulusan/api/graphql",
-          sia_url: "http://localhost:#{bypass.port}/sia/api/internal"
+          sia_url: "http://localhost:#{bypass.port}/sia/api/internal",
+          sia_graphql_url: "http://localhost:#{bypass.port}/sia/api/graphql"
         ],
         opts
       )

@@ -67,8 +67,33 @@ registration at any time; if it does, `login_sso/1` returns
 `start_device_flow/1` and `wait_for_token/2` if you need the Microsoft tokens
 themselves.
 
-## Responses
+## Operation catalog
 
+`Srs5g` has a hand-written function for the operations it documents below.
+For everything else, `Srs5g.Catalog` holds every GraphQL operation the SRS5G
+web app sends, extracted from the production bundle:
+
+```elixir
+{:ok, names} = Srs5g.Catalog.names(:query)
+
+{:ok, data} =
+  Srs5g.Catalog.run(client, "getAllFakultas", %{"limit" => 10, "skip" => 0})
+```
+
+1226 operations: 795 queries and 431 mutations. Each entry records the hosts
+where the field exists and the status of the stored document. 606 documents
+were validated against the live schema and run as-is. The rest are marked
+`template` (built with JS string interpolation), `stale` (the schema dropped a
+field they use), or `unverified` (mutations, never sent). `run/4` refuses
+anything that cannot work and says why.
+
+`api-sia` exposes a GraphQL endpoint whose schema differs from the main one:
+some field names exist on both hosts with different return types. Pass
+`:endpoint` (`:main`, `:kelulusan`, `:sia`) to pick the host.
+
+The full list is in [`docs/graphql-operations.md`](docs/graphql-operations.md).
+
+## Responses
 Responses are raw decoded maps with string keys. The API mixes camelCase and
 snake_case field names; keys are not renamed. Field aliases from the source
 collection are kept, for example `tSkorMhs.idMhs`.
@@ -83,10 +108,11 @@ bodies, which can contain student data.
 |--------|-------------|
 | `Srs5g` | `https://api-srs.ut.ac.id/backend-srs/api/graphql` |
 | `Srs5g` (kelulusan operations) | `https://api-srs.ut.ac.id/kelulusan/api/graphql` |
-| `Srs5g.Sia` | `https://api-sia.ut.ac.id/global-rest/api/internal` |
+| `Srs5g.Sia` (downloads) | `https://api-sia.ut.ac.id/global-rest/api/internal` |
+| `Srs5g.Catalog` (`:sia` endpoint) | `https://api-sia.ut.ac.id/backend-sia/api/graphql` |
 
-Override with `config :srs5g, base_url: ..., kelulusan_url: ..., sia_url: ...`
-or with the matching options to `Srs5g.Client.new/1`.
+Override with `config :srs5g, base_url: ..., kelulusan_url: ..., sia_url: ...,
+sia_graphql_url: ...` or with the matching options to `Srs5g.Client.new/1`.
 
 ## Operations and parameters
 
@@ -108,6 +134,7 @@ values, so an invalid `orderBy`/`sort` comes back as a GraphQL error.
 | `:base_url` | string | main SRS URL |
 | `:kelulusan_url` | string | kelulusan URL |
 | `:sia_url` | string | api-sia URL |
+| `:sia_graphql_url` | string | api-sia GraphQL URL |
 | `:req_options` | keyword | `[]` |
 
 `Srs5g.login/3` takes `email`, `password`, and the same options as
