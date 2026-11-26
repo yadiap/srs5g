@@ -45,9 +45,9 @@ defmodule Srs5g.SsoTest do
     device = %{"device_code" => "device-code-1", "interval" => 1, "expires_in" => 60}
 
     stub_form_sequence(bypass, @token_url, [
-      %{"error" => "authorization_pending"},
-      %{"error" => "slow_down"},
-      %{"access_token" => "ms-token", "token_type" => "Bearer"}
+      {400, %{"error" => "authorization_pending"}},
+      {400, %{"error" => "slow_down"}},
+      {200, %{"access_token" => "ms-token", "token_type" => "Bearer"}}
     ])
 
     assert {:ok, %{"access_token" => "ms-token"}} = Srs5g.Sso.wait_for_token(device, opts)
@@ -56,19 +56,49 @@ defmodule Srs5g.SsoTest do
     assert body["device_code"] == "device-code-1"
   end
 
+  test "wait_for_token treats a 400 authorization_pending as pending", %{
+    bypass: bypass,
+    opts: opts
+  } do
+    device = %{"device_code" => "device-code-1", "interval" => 1, "expires_in" => 60}
+
+    stub_form_sequence(bypass, @token_url, [
+      {400, %{"error" => "authorization_pending"}},
+      {200, %{"access_token" => "ms-token"}}
+    ])
+
+    assert {:ok, %{"access_token" => "ms-token"}} = Srs5g.Sso.wait_for_token(device, opts)
+  end
+
+  test "wait_for_token falls back to the default interval for a non-numeric value", %{
+    bypass: bypass,
+    opts: opts
+  } do
+    device = %{"device_code" => "device-code-1", "interval" => "soon", "expires_in" => 60}
+    stub_form(bypass, @token_url, %{"access_token" => "ms-token"})
+
+    assert {:ok, %{"access_token" => "ms-token"}} = Srs5g.Sso.wait_for_token(device, opts)
+  end
+
   test "wait_for_token returns an error when authorization is declined", %{
     bypass: bypass,
     opts: opts
   } do
     device = %{"device_code" => "device-code-1", "interval" => 1, "expires_in" => 60}
 
-    stub_form(bypass, @token_url, %{
-      "error" => "authorization_declined",
-      "error_description" => "AADSTS70000: declined"
-    })
+    stub_form(
+      bypass,
+      @token_url,
+      {400,
+       %{
+         "error" => "authorization_declined",
+         "error_description" => "AADSTS70000: declined"
+       }}
+    )
 
     assert {:error, %Srs5g.Error{message: message}} = Srs5g.Sso.wait_for_token(device, opts)
     assert message =~ "authorization_declined"
+    assert message =~ "AADSTS70000"
   end
 
   test "wait_for_token returns a clean error for a non-JSON body", %{bypass: bypass, opts: opts} do
@@ -155,29 +185,55 @@ defmodule Srs5g.SsoTest do
     assert {:error, %Srs5g.Error{}} = Srs5g.login_sso(opts)
   end
 
+  test "login_sso prints the code when no on_prompt is given", %{bypass: bypass, opts: opts} do
+    stub_form(bypass, @device_url, %{
+      "device_code" => "device-code-1",
+      "user_code" => "ABCD-1234",
+      "verification_uri" => "https://example.test/device",
+      "expires_in" => 900,
+      "interval" => 1
+    })
+
+    stub_form(bypass, @token_url, %{"access_token" => "ms-token"})
+
+    Bypass.stub(bypass, "POST", "/graphql", fn conn ->
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.resp(200, Jason.encode!(%{"data" => %{"loginSso" => "srs-token"}}))
+    end)
+
+    opts = opts ++ [base_url: "http://localhost:#{bypass.port}/graphql"]
+
+    output = ExUnit.CaptureIO.capture_io(fn -> Srs5g.login_sso(opts) end)
+    assert output =~ "ABCD-1234"
+    assert output =~ "https://example.test/device"
+  end
+
   defp stub_form(bypass, path, body) do
     stub_form_sequence(bypass, path, [body])
   end
 
-  defp stub_form_sequence(bypass, path, bodies) do
-    agent = start_supervised!({Agent, fn -> bodies end}, id: make_ref())
+  defp stub_form_sequence(bypass, path, responses) do
+    agent = start_supervised!({Agent, fn -> responses end}, id: make_ref())
     test_pid = self()
 
     Bypass.stub(bypass, "POST", path, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
       send(test_pid, {:form, URI.decode_query(raw)})
 
-      body =
-        case Agent.get_and_update(agent, fn
-               [last] -> {last, [last]}
-               [head | rest] -> {head, rest}
-             end) do
-          map -> Jason.encode!(map)
+      {status, body} =
+        Agent.get_and_update(agent, fn
+          [last] -> {last, [last]}
+          [head | rest] -> {head, rest}
+        end)
+        |> case do
+          {status, body} -> {status, body}
+          body -> {200, body}
         end
 
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.resp(200, body)
+      |> Plug.Conn.resp(status, Jason.encode!(body))
     end)
   end
 

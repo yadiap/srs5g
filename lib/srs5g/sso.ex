@@ -130,10 +130,18 @@ defmodule Srs5g.Sso do
       {:ok, _body} ->
         {:error, Error.new("unexpected token response")}
 
+      {:error, %Error{errors: %{"error" => code}} = error} when is_binary(code) ->
+        oauth_error(code, error)
+
       {:error, error} ->
         {:error, error}
     end
   end
+
+  # Microsoft answers a pending or slow_down poll with HTTP 400, not 200.
+  defp oauth_error("authorization_pending", _error), do: {:pending, :pending}
+  defp oauth_error("slow_down", _error), do: {:pending, :slow_down}
+  defp oauth_error(_code, error), do: {:error, error}
 
   defp post(url, form, opts) do
     request = Req.new(Keyword.get(opts, :req_options, []))
@@ -143,12 +151,18 @@ defmodule Srs5g.Sso do
         {:ok, decode(body)}
 
       {:ok, %Req.Response{status: status, body: body}} ->
-        {:error, Error.from_response(status, body)}
+        {:error, oauth_error_from_response(status, decode(body))}
 
       {:error, exception} ->
         {:error, Error.new(exception)}
     end
   end
+
+  defp oauth_error_from_response(status, %{"error" => code} = body) when is_binary(code) do
+    %Error{message: oauth_message(code, body), status: status, errors: body}
+  end
+
+  defp oauth_error_from_response(status, body), do: Error.from_response(status, body)
 
   defp decode(body) when is_map(body), do: body
 
@@ -186,6 +200,13 @@ defmodule Srs5g.Sso do
   defp authority(opts), do: setting(opts, :authority, :sso_authority, @default_authority)
 
   defp integer(value, _default) when is_integer(value), do: value
-  defp integer(value, _default) when is_binary(value), do: String.to_integer(value)
+
+  defp integer(value, default) when is_binary(value) do
+    case Integer.parse(value) do
+      {integer, ""} -> integer
+      _other -> default
+    end
+  end
+
   defp integer(_value, default), do: default
 end
