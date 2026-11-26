@@ -31,6 +31,42 @@ Requires Elixir ~> 1.19 and Req ~> 0.7.5.
 `login/3` keeps the bearer token in the client; the token is hidden from
 `inspect/1`. There is no refresh mutation: on a 401, call `login/3` again.
 
+## SSO login
+
+`login_sso/1` logs in with a My UT Microsoft account (`@ecampus.ut.ac.id`)
+instead of a password. It uses the OAuth 2.0 device code flow, so no browser
+redirect and no client secret are needed:
+
+```elixir
+{:ok, client} = Srs5g.login_sso()
+# Buka https://microsoft.com/devicelogin lalu masukkan kode ABCD-1234.
+```
+
+Open the printed URL, enter the code, and sign in with your UT account. The
+call returns once Microsoft confirms the sign-in. The token is the SRS session
+token, the same one `login/3` returns.
+
+Pass `:on_prompt`, a `fun/1` receiving the device response map, to show the code
+your own way:
+
+```elixir
+{:ok, client} = Srs5g.login_sso(on_prompt: fn device -> IO.puts(device["user_code"]) end)
+```
+
+Defaults, overridable with `config :srs5g` or per call:
+
+| Key | Value |
+|-----|-------|
+| `:sso_client_id` | `672c6df9-86ef-4a17-8d65-2eb769e82de9` |
+| `:sso_authority` | `https://login.microsoftonline.com/common` |
+| `:sso_scope` | `api://76107c8b-d45c-4cf9-a843-1d3e9031e5f6/access_as_user openid profile offline_access` |
+
+The client ID and scope belong to UT. UT can disable device code on that app
+registration at any time; if it does, `login_sso/1` returns
+`{:error, %Srs5g.Error{}}` from the token endpoint. `Srs5g.Sso` exposes
+`start_device_flow/1` and `wait_for_token/2` if you need the Microsoft tokens
+themselves.
+
 ## Responses
 
 Responses are raw decoded maps with string keys. The API mixes camelCase and
