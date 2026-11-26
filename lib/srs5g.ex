@@ -9,6 +9,13 @@ defmodule Srs5g do
 
   Responses are raw decoded maps with string keys. The API mixes camelCase and
   snake_case field names; this library does not rename them.
+
+  ## RPL asesor
+
+  The functions from `data_assesment_rpl/1` to
+  `matakuliah_ajuan_sanggah_dibebaskan/2` are the queries the web app shows to
+  the `ASESOR_FAKULTAS` role (FHISIP asesor). Another role gets a 401 or an
+  empty result from them.
   """
 
   alias Srs5g.{Client, Error}
@@ -823,6 +830,518 @@ defmodule Srs5g do
   def all_bill_mhs(client, nim) do
     query = String.replace(@all_bill_mhs_query, "__NIM__", Jason.encode!(nim))
     Client.graphql(client, query, %{})
+  end
+
+  # RPL asesor queries. The web app gates these behind the ASESOR_FAKULTAS
+  # role (FHISIP asesor). Field selections are copied from the production
+  # bundle; argument types were confirmed against the live schema.
+
+  @data_assesment_rpl_query """
+  query getDataAssesmentRpl {
+    getDataAssesmentRpl {
+      data {
+        idMhs
+        idProgramStudi
+        batch
+        kodeProgramStudi
+        namaMhs
+        alamatPokjar
+        namaPokjar
+        kodeFakultas
+        namaFakultas
+        idJenisAk
+        nim
+        namaProgramStudi
+        keteranganStatusValidasi
+        namaValidator
+        terakhirValidasi
+      }
+    }
+  }
+  """
+
+  @data_assesment_perolehan_query """
+  query getDataAssesmentPerolehan {
+    getDataAssesmentPerolehan {
+      data {
+        idMhs
+        idProgramStudi
+        batch
+        kodeProgramStudi
+        namaMhs
+        alamatPokjar
+        namaPokjar
+        kodeFakultas
+        namaFakultas
+        idJenisAk
+        nim
+        namaProgramStudi
+        keteranganStatusValidasi
+        namaValidator
+        terakhirValidasi
+        KodePTAsal
+        KodePSAsal
+      }
+    }
+  }
+  """
+
+  @data_mtk_assesment_transfer_query """
+  query getDataMtkAssesmentTransfer($idMhs: Int) {
+    getDataMtkAssesmentTransfer(payload: { idMhs: $idMhs }) {
+      data {
+        idMhs
+        idMatakuliah
+        nilaiHurufDiakui
+        kodeMtkUt
+        namaMtkUt
+        sksUt
+        kodeMatakuliahAsal
+        namaMtkAsal
+        gradeAsal
+        sksMatakuliahAsal
+        gradeUt
+      }
+    }
+  }
+  """
+
+  @data_mtk_formulir_query """
+  query getDataMtkFormulir($idMhs: Int!, $forceValidation: Boolean!) {
+    getDataMtkFormulir(payload: { idMhs: $idMhs, forceValidation: $forceValidation }) {
+      idPembebasan
+      data {
+        idMhs
+        idMatakuliah
+        kodeMatakuliah
+        namaMatakuliah
+        idHasilAssesment
+        ketHasilAssesment
+        statusAjuan
+      }
+    }
+  }
+  """
+
+  @existing_match_results_query """
+  query GetExistingMatchResults($idMhs: Int!) {
+    getExistingMatchResults(payload: { idMhs: $idMhs }) {
+      data {
+        idMtkUt
+        utCourseCode
+        utCourseName
+        utSks
+        originalCourseCode
+        originalCourseName
+        originalSks
+        grade
+        confidenceScore
+        matchReason
+      }
+      message
+    }
+  }
+  """
+
+  @detail_evaluasi_query """
+  query detailEvaluasi($idMhs: Int, $idMatakuliah: Int) {
+    detailEvaluasi(payload: { idMhs: $idMhs, idMatakuliah: $idMatakuliah }) {
+      dataDp {
+        idMhs
+        nac
+        nim
+        namaMhs
+        kodeProdi
+        namaProdi
+      }
+      dataCapaian {
+        idEvaluasiDiri
+        idStatusPredikatMhs
+        capaian
+        idStatusPredikatAssesor
+      }
+      dataKeputusan {
+        idEvaluasiDiriHeader
+        idMatakuliah
+        kodeMatakuliah
+        namaMatakuliah
+        idHasilAssesment
+        ketHasilAssesment
+        idKeputusanAjuan
+        idJenisTes
+        sksUt
+        ketJenisTes
+        link
+        grade
+        keterangan
+      }
+    }
+  }
+  """
+
+  @detail_mtk_ut_asal_query """
+  query detailMtkUtAsal($idMhs: Int, $idMatakuliah: Int) {
+    detailMtkUtAsal(payload: { idMhs: $idMhs, idMatakuliah: $idMatakuliah }) {
+      dataUt {
+        idMatakuliah
+        sksUt
+        namaMtkUt
+        kodeMtkUt
+        nilaiHurufDiakui
+      }
+      dataAsal {
+        sksMatakuliahAsal
+        kodeMatakuliahAsal
+        gradeAsal
+        namaMtkAsal
+      }
+    }
+  }
+  """
+
+  @cek_status_assesment_query """
+  query cekStatusAssesment($idMhs: Int) {
+    cekStatusAssesment(payload: { idMhs: $idMhs }) {
+      data {
+        idMhs
+        idMatakuliah
+        kodeMatakuliah
+        namaMatakuliah
+        idHasilAssesment
+        ketHasilAssesment
+        statusAjuan
+      }
+    }
+  }
+  """
+
+  @list_berkas_perolehan_query """
+  query listBerkasPerolehan($idMhs: Int, $idMatakuliah: Int) {
+    listBerkasPerolehan(payload: { idMhs: $idMhs, idMatakuliah: $idMatakuliah }) {
+      id
+      idMhs
+      idCmhs
+      kodeJenisArsip
+      namaJenisArsip
+      namaFile
+      formatFile
+      statusGuru
+      statusUnggah
+      statusBerkas
+      directory
+      keteranganValidasi
+      keterangan
+      urutan
+      idDpsBerkas
+      statusWajib
+      link
+    }
+  }
+  """
+
+  @search_mtk_transfer_query """
+  query searchMtkTransfer($idMhs: Int, $param: String) {
+    searchMtkTransfer(payload: { idMhs: $idMhs, param: $param }) {
+      data {
+        idMatakuliah
+        namaMatakuliah
+        kodeMatakuliah
+        sksUt
+      }
+    }
+  }
+  """
+
+  @data_grade_ak_transfer_query """
+  query dataGradeAkTransfer {
+    dataGradeAkTransfer {
+      data {
+        grade
+        mutu
+      }
+    }
+  }
+  """
+
+  @peragaan_alih_kredit_by_nim_query """
+  query getPeragaanAlihKreditByNim($nim: String!) {
+    getPeragaanAlihKreditByNim(payload: { nim: $nim }) {
+      dataPeragaanAlihKreditHeader {
+        nim
+        nim_asal
+        nama_mahasiswa
+        nomor_surat_ak
+        kode_pendidikan_akhir
+        nama_pendidikan_akhir
+        kode_jurusan_asal
+        nama_jurusan_asal
+        kode_jenis_alih_kredit
+        nama_jenis_alih_kredit
+        tanggal_sk
+        tanggal_sk_show
+        created_at
+      }
+    }
+  }
+  """
+
+  @peragaan_alih_kredit_by_nim_detail_query """
+  query getPeragaanAlihKreditByNimDetail($nim: String!, $tanggal_sk: DateTime!) {
+    getPeragaanAlihKreditByNimDetail(payload: { nim: $nim, tanggal_sk: $tanggal_sk }) {
+      dataPeragaanAlihKreditDetail {
+        kode_matakuliah
+        nama_matakuliah
+        masa
+        sks
+        grade
+        semester
+      }
+    }
+  }
+  """
+
+  @peragaan_alih_kredit_ajuan_mtk_rpl_by_nim_query """
+  query getPeragaanAlihKreditAjuanMtkRplByNim($nim: String!) {
+    getPeragaanAlihKreditAjuanMtkRplByNim(payload: { nim: $nim }) {
+      nim
+      namaMahasiswa
+      kodeProdi
+      namaProdi
+      jenisAK
+      dataAjuanMrkRpl {
+        kodeMtk
+        namaMtk
+      }
+    }
+  }
+  """
+
+  @detail_ajuan_sanggah_query """
+  query DetailAjuanSanggah($idMhs: Int!) {
+    detailAjuanSanggah(idMhs: $idMhs) {
+      id_mhs
+      nim
+      nama_mahasiswa
+      terdaftar_pada
+      keterangan
+      status_sanggah
+      id_status_pengajuan_sanggah
+      alasan_pengajuan_sanggah
+    }
+  }
+  """
+
+  @matakuliah_ajuan_sanggah_dibebaskan_query """
+  query MatakuliahAjuanSanggahDibebaskan($idMhs: Int!) {
+    matakuliahAjuanSanggahDibebaskan(idMhs: $idMhs) {
+      kode_matakuliah
+      nama_matakuliah
+      sks
+      grade
+    }
+    matakuliahAjuanSanggahDitolak(idMhs: $idMhs) {
+      kode_matakuliah
+      nama_matakuliah
+      sks
+      keterangan
+    }
+  }
+  """
+
+  @doc """
+  Fetches RPL assessment rows (`getDataAssesmentRpl`).
+
+  Takes no variables. Returns `{:ok, %{"getDataAssesmentRpl" => %{"data" => list}}}`.
+  """
+  @spec data_assesment_rpl(Client.t()) :: {:ok, map()} | {:error, Error.t()}
+  def data_assesment_rpl(client),
+    do: Client.graphql(client, @data_assesment_rpl_query)
+
+  @doc """
+  Fetches RPL recognition rows (`getDataAssesmentPerolehan`).
+
+  Takes no variables. Adds the origin campus fields `KodePTAsal` and
+  `KodePSAsal`, which `data_assesment_rpl/1` does not return.
+  """
+  @spec data_assesment_perolehan(Client.t()) :: {:ok, map()} | {:error, Error.t()}
+  def data_assesment_perolehan(client),
+    do: Client.graphql(client, @data_assesment_perolehan_query)
+
+  @doc """
+  Fetches the transfer courses of one RPL applicant
+  (`getDataMtkAssesmentTransfer`).
+
+  `id_mhs` is the integer student id, sent inside `payload`.
+  """
+  @spec data_mtk_assesment_transfer(Client.t(), integer()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def data_mtk_assesment_transfer(client, id_mhs) do
+    Client.graphql(client, @data_mtk_assesment_transfer_query, %{"idMhs" => id_mhs})
+  end
+
+  @doc """
+  Fetches the assessment form courses of one student (`getDataMtkFormulir`).
+
+  `id_mhs` is an integer and `force_validation` a boolean; both are required.
+  """
+  @spec data_mtk_formulir(Client.t(), integer(), boolean()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def data_mtk_formulir(client, id_mhs, force_validation) do
+    Client.graphql(client, @data_mtk_formulir_query, %{
+      "idMhs" => id_mhs,
+      "forceValidation" => force_validation
+    })
+  end
+
+  @doc """
+  Fetches stored course-match results (`getExistingMatchResults`).
+
+  `id_mhs` is a required integer. Each row carries `confidenceScore` and
+  `matchReason` from the matching engine.
+  """
+  @spec existing_match_results(Client.t(), integer()) :: {:ok, map()} | {:error, Error.t()}
+  def existing_match_results(client, id_mhs) do
+    Client.graphql(client, @existing_match_results_query, %{"idMhs" => id_mhs})
+  end
+
+  @doc """
+  Fetches one RPL evaluation (`detailEvaluasi`).
+
+  `id_mhs` and `id_matakuliah` are integers, sent inside `payload`. Returns
+  `dataDp`, `dataCapaian`, and `dataKeputusan`.
+  """
+  @spec detail_evaluasi(Client.t(), integer(), integer()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def detail_evaluasi(client, id_mhs, id_matakuliah) do
+    Client.graphql(client, @detail_evaluasi_query, %{
+      "idMhs" => id_mhs,
+      "idMatakuliah" => id_matakuliah
+    })
+  end
+
+  @doc """
+  Fetches the UT and origin courses of one RPL evaluation (`detailMtkUtAsal`).
+
+  `id_mhs` and `id_matakuliah` are integers, sent inside `payload`.
+  """
+  @spec detail_mtk_ut_asal(Client.t(), integer(), integer()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def detail_mtk_ut_asal(client, id_mhs, id_matakuliah) do
+    Client.graphql(client, @detail_mtk_ut_asal_query, %{
+      "idMhs" => id_mhs,
+      "idMatakuliah" => id_matakuliah
+    })
+  end
+
+  @doc """
+  Fetches the assessment status of one applicant (`cekStatusAssesment`).
+
+  `id_mhs` is an integer, sent inside `payload`.
+  """
+  @spec cek_status_assesment(Client.t(), integer()) :: {:ok, map()} | {:error, Error.t()}
+  def cek_status_assesment(client, id_mhs) do
+    Client.graphql(client, @cek_status_assesment_query, %{"idMhs" => id_mhs})
+  end
+
+  @doc """
+  Fetches the uploaded files of one recognition course (`listBerkasPerolehan`).
+
+  `id_mhs` and `id_matakuliah` are integers, sent inside `payload`.
+  """
+  @spec list_berkas_perolehan(Client.t(), integer(), integer()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def list_berkas_perolehan(client, id_mhs, id_matakuliah) do
+    Client.graphql(client, @list_berkas_perolehan_query, %{
+      "idMhs" => id_mhs,
+      "idMatakuliah" => id_matakuliah
+    })
+  end
+
+  @doc """
+  Searches transfer courses for one applicant (`searchMtkTransfer`).
+
+  `id_mhs` is an integer and `param` the search string, both sent inside
+  `payload`.
+  """
+  @spec search_mtk_transfer(Client.t(), integer(), String.t()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def search_mtk_transfer(client, id_mhs, param) do
+    Client.graphql(client, @search_mtk_transfer_query, %{
+      "idMhs" => id_mhs,
+      "param" => param
+    })
+  end
+
+  @doc """
+  Fetches the grade and quality point scale of transfer recognition
+  (`dataGradeAkTransfer`).
+
+  Takes no variables.
+  """
+  @spec data_grade_ak_transfer(Client.t()) :: {:ok, map()} | {:error, Error.t()}
+  def data_grade_ak_transfer(client),
+    do: Client.graphql(client, @data_grade_ak_transfer_query)
+
+  @doc """
+  Fetches the alih kredit header of one student (`getPeragaanAlihKreditByNim`).
+
+  `nim` is a required string. Use `peragaan_alih_kredit_by_nim_detail/3` with
+  the returned `tanggal_sk` to list the courses.
+  """
+  @spec peragaan_alih_kredit_by_nim(Client.t(), String.t()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def peragaan_alih_kredit_by_nim(client, nim) do
+    Client.graphql(client, @peragaan_alih_kredit_by_nim_query, %{"nim" => nim})
+  end
+
+  @doc """
+  Fetches the alih kredit courses of one student
+  (`getPeragaanAlihKreditByNimDetail`).
+
+  `nim` is a required string. `tanggal_sk` is a required ISO 8601 timestamp
+  (GraphQL type `DateTime!`), for example `"2024-01-31T00:00:00.000Z"`.
+  """
+  @spec peragaan_alih_kredit_by_nim_detail(Client.t(), String.t(), String.t()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def peragaan_alih_kredit_by_nim_detail(client, nim, tanggal_sk) do
+    Client.graphql(client, @peragaan_alih_kredit_by_nim_detail_query, %{
+      "nim" => nim,
+      "tanggal_sk" => tanggal_sk
+    })
+  end
+
+  @doc """
+  Fetches the RPL courses an applicant asked to recognise
+  (`getPeragaanAlihKreditAjuanMtkRplByNim`).
+
+  `nim` is a required string.
+  """
+  @spec peragaan_alih_kredit_ajuan_mtk_rpl_by_nim(Client.t(), String.t()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def peragaan_alih_kredit_ajuan_mtk_rpl_by_nim(client, nim) do
+    Client.graphql(client, @peragaan_alih_kredit_ajuan_mtk_rpl_by_nim_query, %{"nim" => nim})
+  end
+
+  @doc """
+  Fetches one sanggah submission in detail (`detailAjuanSanggah`).
+
+  `id_mhs` is a required integer.
+  """
+  @spec detail_ajuan_sanggah(Client.t(), integer()) :: {:ok, map()} | {:error, Error.t()}
+  def detail_ajuan_sanggah(client, id_mhs) do
+    Client.graphql(client, @detail_ajuan_sanggah_query, %{"idMhs" => id_mhs})
+  end
+
+  @doc """
+  Fetches the accepted and rejected courses of one sanggah
+  (`matakuliahAjuanSanggahDibebaskan` and `matakuliahAjuanSanggahDitolak`).
+
+  `id_mhs` is a required integer. One request returns both lists.
+  """
+  @spec matakuliah_ajuan_sanggah_dibebaskan(Client.t(), integer()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def matakuliah_ajuan_sanggah_dibebaskan(client, id_mhs) do
+    Client.graphql(client, @matakuliah_ajuan_sanggah_dibebaskan_query, %{"idMhs" => id_mhs})
   end
 
   defp stringify_keys(map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)

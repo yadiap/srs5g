@@ -4,6 +4,10 @@ Every GraphQL operation the SRS5G web app sends, extracted from the production
 bundle (app version 1.4) and stored in [`priv/graphql_catalog.json`](../priv/graphql_catalog.json).
 Use them through [`Srs5g.Catalog`](../lib/srs5g/catalog.ex).
 
+Some `template` entries now have a typed function in `Srs5g` instead: the RPL
+asesor queries (`ASESOR_FAKULTAS` role). See the RPL asesor table in the
+[README](../README.md#rpl-asesor-graphql).
+
 ```elixir
 {:ok, data} = Srs5g.Catalog.run(client, "getAllFakultas", %{"limit" => 10, "skip" => 0})
 {:ok, names} = Srs5g.Catalog.names(:query)

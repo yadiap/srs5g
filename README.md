@@ -2,8 +2,8 @@
 
 Elixir client for the SRS5G GraphQL API, built on Req.
 
-Covers the main GraphQL endpoint, the kelulusan GraphQL endpoint, and the
-api-sia file downloads.
+Covers the main GraphQL endpoint, the kelulusan GraphQL endpoint, the api-sia
+file downloads, and the RPL asesor queries (`ASESOR_FAKULTAS` role).
 
 ## Installation
 
@@ -194,6 +194,56 @@ Example:
     "tahap" => 1,
     "laporan" => false
   })
+```
+
+### RPL asesor GraphQL
+
+The web app shows these pages only to the `ASESOR_FAKULTAS` role (FHISIP
+asesor). Another role gets an empty list or a domain error, so an empty
+result is not proof that the query is wrong.
+
+| Function | Parameters |
+|----------|------------|
+| `data_assesment_rpl/1` | none. RPL assessment list. |
+| `data_assesment_perolehan/1` | none. Recognition list; adds `KodePTAsal` and `KodePSAsal`. |
+| `data_mtk_assesment_transfer/2` | `id_mhs` integer |
+| `data_mtk_formulir/3` | `id_mhs` integer, `force_validation` boolean (both required) |
+| `existing_match_results/2` | `id_mhs` integer (required) |
+| `detail_evaluasi/3` | `id_mhs` integer, `id_matakuliah` integer |
+| `detail_mtk_ut_asal/3` | `id_mhs` integer, `id_matakuliah` integer |
+| `cek_status_assesment/2` | `id_mhs` integer |
+| `list_berkas_perolehan/3` | `id_mhs` integer, `id_matakuliah` integer |
+| `search_mtk_transfer/3` | `id_mhs` integer, `param` search string |
+| `data_grade_ak_transfer/1` | none. Grade to quality point scale. |
+| `peragaan_alih_kredit_by_nim/2` | `nim` string (required) |
+| `peragaan_alih_kredit_by_nim_detail/3` | `nim` string (required), `tanggal_sk` ISO 8601 string (required, `DateTime!`) |
+| `peragaan_alih_kredit_ajuan_mtk_rpl_by_nim/2` | `nim` string (required) |
+| `detail_ajuan_sanggah/2` | `id_mhs` integer (required) |
+| `matakuliah_ajuan_sanggah_dibebaskan/2` | `id_mhs` integer (required). Returns accepted and rejected lists in one request. |
+
+Example: an asesor opens one applicant, then one course.
+
+```elixir
+{:ok, %{"getDataAssesmentRpl" => %{"data" => [row | _]}}} =
+  Srs5g.data_assesment_rpl(client)
+
+{:ok, courses} = Srs5g.data_mtk_assesment_transfer(client, row["idMhs"])
+
+{:ok, %{"getDataMtkAssesmentTransfer" => %{"data" => [course | _]}}} = courses
+
+{:ok, evaluation} =
+  Srs5g.detail_evaluasi(client, row["idMhs"], course["idMatakuliah"])
+```
+
+`peragaan_alih_kredit_by_nim/2` returns a `tanggal_sk`; pass it to
+`peragaan_alih_kredit_by_nim_detail/3`:
+
+```elixir
+{:ok, %{"getPeragaanAlihKreditByNim" => %{"dataPeragaanAlihKreditHeader" => [h | _]}}} =
+  Srs5g.peragaan_alih_kredit_by_nim(client, "043000001")
+
+{:ok, detail} =
+  Srs5g.peragaan_alih_kredit_by_nim_detail(client, "043000001", h["tanggal_sk"])
 ```
 
 ### Kelulusan GraphQL
