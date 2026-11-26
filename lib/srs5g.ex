@@ -553,6 +553,52 @@ defmodule Srs5g do
     end
   end
 
+  @login_sso_query "mutation { loginSso }"
+
+  @doc """
+  Logs in with Microsoft SSO and returns a client carrying the SRS bearer token.
+
+  Runs the device code flow from `Srs5g.Sso`, then sends the Microsoft access
+  token to `loginSso` as `Authorization: Bearer`. The returned token is the SRS
+  session token, the same one `login/3` returns.
+
+  The user must open a browser and enter the code. By default the prompt is
+  printed with `IO.puts/1`. Pass `:on_prompt`, a `fun/1` that receives the
+  device response map, to show it another way.
+
+  `opts` also accepts the `Srs5g.Sso` options (`:client_id`, `:scope`,
+  `:authority`, `:device_code_url`, `:token_url`, `:sleep`, `:req_options`) and
+  the `Srs5g.Client.new/1` options (`:base_url`, `:kelulusan_url`, `:sia_url`).
+
+  There is no refresh mutation. Call this again when a request returns 401.
+  """
+  @spec login_sso(keyword()) :: {:ok, Client.t()} | {:error, Error.t()}
+  def login_sso(opts \\ []) do
+    with {:ok, device} <- Srs5g.Sso.start_device_flow(opts),
+         :ok <- prompt(device, opts),
+         {:ok, %{"access_token" => microsoft_token}} <- Srs5g.Sso.wait_for_token(device, opts),
+         client =
+           Client.new(Keyword.take(opts, [:base_url, :kelulusan_url, :sia_url, :req_options])),
+         {:ok, %{"loginSso" => token}} when is_binary(token) <-
+           Client.graphql(%{client | token: microsoft_token}, @login_sso_query) do
+      {:ok, %{client | token: token}}
+    else
+      {:ok, _response} -> {:error, Error.new("unexpected loginSso response")}
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp prompt(device, opts) do
+    case Keyword.get(opts, :on_prompt) do
+      fun when is_function(fun, 1) ->
+        fun.(device)
+        :ok
+
+      _other ->
+        IO.puts("Buka #{device["verification_uri"]} lalu masukkan kode #{device["user_code"]}.")
+    end
+  end
+
   @doc """
   Fetches the UPBJJ list used by filters (`getAllUpbjjForFilter`).
 
