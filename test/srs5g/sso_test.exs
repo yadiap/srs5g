@@ -78,6 +78,17 @@ defmodule Srs5g.SsoTest do
     assert {:error, %Srs5g.Error{}} = Srs5g.Sso.wait_for_token(device, opts)
   end
 
+  test "wait_for_token stops at expires_in instead of polling forever", %{
+    bypass: bypass,
+    opts: opts
+  } do
+    device = %{"device_code" => "device-code-1", "interval" => 1, "expires_in" => 0}
+    stub_form(bypass, @token_url, %{"error" => "authorization_pending"})
+
+    assert {:error, %Srs5g.Error{message: message}} = Srs5g.Sso.wait_for_token(device, opts)
+    assert message =~ "expired_token"
+  end
+
   test "login_sso exchanges the Microsoft token for an SRS token", %{bypass: bypass, opts: opts} do
     stub_form(bypass, @device_url, %{
       "device_code" => "device-code-1",
