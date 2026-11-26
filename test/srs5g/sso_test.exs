@@ -1,0 +1,112 @@
+defmodule Srs5g.SsoTest do
+  use ExUnit.Case, async: true
+
+  @device_url "/oauth2/v2.0/devicecode"
+  @token_url "/oauth2/v2.0/token"
+
+  setup do
+    bypass = Bypass.open()
+
+    opts = [
+      device_code_url: "http://localhost:#{bypass.port}#{@device_url}",
+      token_url: "http://localhost:#{bypass.port}#{@token_url}",
+      client_id: "test-client",
+      scope: "api://test/access_as_user",
+      sleep: fn _ms -> :ok end
+    ]
+
+    {:ok, bypass: bypass, opts: opts}
+  end
+
+  test "start_device_flow posts client_id and scope and returns the device map", %{
+    bypass: bypass,
+    opts: opts
+  } do
+    stub_form(bypass, @device_url, %{
+      "device_code" => "device-code-1",
+      "user_code" => "ABCD-1234",
+      "verification_uri" => "https://example.test/device",
+      "expires_in" => 900,
+      "interval" => 5
+    })
+
+    assert {:ok, device} = Srs5g.Sso.start_device_flow(opts)
+    assert device["device_code"] == "device-code-1"
+    assert device["user_code"] == "ABCD-1234"
+    assert_received {:form, body}
+    assert body["client_id"] == "test-client"
+    assert body["scope"] == "api://test/access_as_user"
+  end
+
+  test "wait_for_token keeps polling while authorization is pending", %{
+    bypass: bypass,
+    opts: opts
+  } do
+    device = %{"device_code" => "device-code-1", "interval" => 1, "expires_in" => 60}
+
+    stub_form_sequence(bypass, @token_url, [
+      %{"error" => "authorization_pending"},
+      %{"error" => "slow_down"},
+      %{"access_token" => "ms-token", "token_type" => "Bearer"}
+    ])
+
+    assert {:ok, %{"access_token" => "ms-token"}} = Srs5g.Sso.wait_for_token(device, opts)
+    assert_received {:form, body}
+    assert body["grant_type"] == "urn:ietf:params:oauth:grant-type:device_code"
+    assert body["device_code"] == "device-code-1"
+  end
+
+  test "wait_for_token returns an error when authorization is declined", %{
+    bypass: bypass,
+    opts: opts
+  } do
+    device = %{"device_code" => "device-code-1", "interval" => 1, "expires_in" => 60}
+
+    stub_form(bypass, @token_url, %{
+      "error" => "authorization_declined",
+      "error_description" => "AADSTS70000: declined"
+    })
+
+    assert {:error, %Srs5g.Error{message: message}} = Srs5g.Sso.wait_for_token(device, opts)
+    assert message =~ "authorization_declined"
+  end
+
+  test "wait_for_token returns a clean error for a non-JSON body", %{bypass: bypass, opts: opts} do
+    device = %{"device_code" => "device-code-1", "interval" => 1, "expires_in" => 60}
+    stub_raw(bypass, @token_url, "<html>proxy</html>")
+
+    assert {:error, %Srs5g.Error{}} = Srs5g.Sso.wait_for_token(device, opts)
+  end
+
+  defp stub_form(bypass, path, body) do
+    stub_form_sequence(bypass, path, [body])
+  end
+
+  defp stub_form_sequence(bypass, path, bodies) do
+    agent = start_supervised!({Agent, fn -> bodies end})
+    test_pid = self()
+
+    Bypass.stub(bypass, "POST", path, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      send(test_pid, {:form, URI.decode_query(raw)})
+
+      body =
+        case Agent.get_and_update(agent, fn
+               [last] -> {last, [last]}
+               [head | rest] -> {head, rest}
+             end) do
+          map -> Jason.encode!(map)
+        end
+
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.resp(200, body)
+    end)
+  end
+
+  defp stub_raw(bypass, path, body) do
+    Bypass.stub(bypass, "POST", path, fn conn ->
+      conn |> Plug.Conn.put_resp_content_type("text/html") |> Plug.Conn.resp(200, body)
+    end)
+  end
+end
